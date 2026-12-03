@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"os/exec"
-	"path"
 	"regexp"
 	"strings"
 	"sync"
@@ -129,10 +128,10 @@ func execSnippet(_ context.Context, c *cli.Command) error {
 	piped := pipeRe.Split(command, -1)
 
 	if len(piped) > 1 {
-		return runPipedCmd(piped, snippet.UseCmdPath)
+		return runPipedCmd(piped, snippet.WorkingDir)
 	}
 
-	return runCmd(command, snippet.UseCmdPath)
+	return runCmd(command, snippet.WorkingDir)
 }
 
 func listSnippets(_ context.Context, _ *cli.Command) error {
@@ -211,10 +210,10 @@ func updateSnippet(_ context.Context, c *cli.Command) error {
 		updated["command"] = newCommand
 	}
 
-	fmt.Printf("launch from command path: %v\nNew launch from command path [y/n]: ", snippet.UseCmdPath)
+	fmt.Printf("working directory: %v\nNew working directory: ", snippet.WorkingDir)
 	scanner.Scan()
-	if newUsePath := scanner.Text(); newUsePath != "" {
-		updated["use_cmd_path"] = confirmDefYesRe.MatchString(newUsePath)
+	if newWorkingDir := scanner.Text(); newWorkingDir != "" {
+		updated["working_dir"] = newWorkingDir
 	}
 
 	fmt.Printf("description: %v\nNew description: ", snippet.Description)
@@ -237,15 +236,11 @@ func removeSnippet(_ context.Context, c *cli.Command) error {
 }
 
 // runCommand executes the provided command string
-func runCmd(command string, useCmdPath bool) error {
+func runCmd(command string, workingDir string) error {
 	cmdArgs := cmdstr.Split(command, false)
 
 	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
-
-	if useCmdPath {
-		dir, _ := path.Split(cmdArgs[0])
-		cmd.Dir = dir
-	}
+	cmd.Dir = workingDir
 
 	outPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -259,18 +254,14 @@ func runCmd(command string, useCmdPath bool) error {
 
 // runPipedCmd connects and executes the commands
 // of the provided piped command string
-func runPipedCmd(piped []string, useCmdPath bool) error {
+func runPipedCmd(piped []string, workingDir string) error {
 	var cmds []*exec.Cmd
 
 	for _, command := range piped {
 		cmdArgs := cmdstr.Split(command, false)
 
 		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
-
-		if useCmdPath {
-			dir, _ := path.Split(cmdArgs[0])
-			cmd.Dir = dir
-		}
+		cmd.Dir = workingDir
 
 		cmds = append(cmds, cmd)
 	}
