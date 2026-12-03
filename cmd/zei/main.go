@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path"
 	"regexp"
 	"strings"
 	"sync"
@@ -227,7 +228,10 @@ func removeSnippet(_ context.Context, c *cli.Command) error {
 func runCmd(command string) error {
 	cmdArgs := cmdstr.Split(command, false)
 
+	dir, _ := path.Split(cmdArgs[0])
+
 	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+	cmd.Dir = dir
 
 	outPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -247,7 +251,11 @@ func runPipedCmd(piped []string) error {
 	for _, command := range piped {
 		cmdArgs := cmdstr.Split(command, false)
 
+		dir, _ := path.Split(cmdArgs[0])
+
 		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		cmd.Dir = dir
+
 		cmds = append(cmds, cmd)
 	}
 
