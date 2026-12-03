@@ -102,7 +102,10 @@ func execSnippet(_ context.Context, c *cli.Command) error {
 
 		for _, name := range tmplFieldNames {
 			fmt.Printf("%v: ", name)
-			scanner.Scan()
+
+			if success := scanner.Scan(); !success && scanner.Err() != nil {
+				return scanner.Err()
+			}
 
 			tmplVals[name] = scanner.Text()
 		}
