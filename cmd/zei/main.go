@@ -30,7 +30,7 @@ var pipeRe *regexp.Regexp = regexp.MustCompile(`\s?\|\s?`)
 func main() {
 	cmd := &cli.Command{
 		Name:        "zei",
-		Version:     "v1.3.4",
+		Version:     "v1.4.0",
 		Description: "A command snippet cli",
 		Usage:       "Execute snippet with ID",
 		Action:      execSnippet,
