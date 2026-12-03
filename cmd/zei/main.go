@@ -29,7 +29,7 @@ var pipeRe *regexp.Regexp = regexp.MustCompile(`\s?\|\s?`)
 func main() {
 	cmd := &cli.Command{
 		Name:        "zei",
-		Version:     "v1.3.4",
+		Version:     "v1.4.0",
 		Description: "A command snippet cli",
 		Usage:       "Execute snippet with ID",
 		Action:      execSnippet,
@@ -102,7 +102,10 @@ func execSnippet(_ context.Context, c *cli.Command) error {
 
 		for _, name := range tmplFieldNames {
 			fmt.Printf("%v: ", name)
-			scanner.Scan()
+
+			if success := scanner.Scan(); !success && scanner.Err() != nil {
+				return scanner.Err()
+			}
 
 			tmplVals[name] = scanner.Text()
 		}
@@ -125,10 +128,10 @@ func execSnippet(_ context.Context, c *cli.Command) error {
 	piped := pipeRe.Split(command, -1)
 
 	if len(piped) > 1 {
-		return runPipedCmd(piped)
+		return runPipedCmd(piped, snippet.WorkingDir)
 	}
 
-	return runCmd(command)
+	return runCmd(command, snippet.WorkingDir)
 }
 
 func listSnippets(_ context.Context, _ *cli.Command) error {
@@ -190,22 +193,34 @@ func updateSnippet(_ context.Context, c *cli.Command) error {
 		return err
 	}
 
-	var updated zei.Snippet
+	updated := make(map[string]any)
 	scanner := bufio.NewScanner(os.Stdin)
 
 	fmt.Printf("Update '%v' snippet.\nLeave the field blank to keep its current value.\n\n", snippet.ID)
 
 	fmt.Printf("id: %v\nNew id: ", snippet.ID)
 	scanner.Scan()
-	updated.ID = scanner.Text()
+	if newId := scanner.Text(); newId != "" {
+		updated["id"] = newId
+	}
 
 	fmt.Printf("command: %v\nNew command: ", snippet.Command)
 	scanner.Scan()
-	updated.Command = scanner.Text()
+	if newCommand := scanner.Text(); newCommand != "" {
+		updated["command"] = newCommand
+	}
+
+	fmt.Printf("working directory: %v\nNew working directory: ", snippet.WorkingDir)
+	scanner.Scan()
+	if newWorkingDir := scanner.Text(); newWorkingDir != "" {
+		updated["working_dir"] = newWorkingDir
+	}
 
 	fmt.Printf("description: %v\nNew description: ", snippet.Description)
 	scanner.Scan()
-	updated.Description = scanner.Text()
+	if newDesc := scanner.Text(); newDesc != "" {
+		updated["description"] = newDesc
+	}
 
 	return zei.UpdateSnippet(id, updated)
 }
@@ -221,10 +236,11 @@ func removeSnippet(_ context.Context, c *cli.Command) error {
 }
 
 // runCommand executes the provided command string
-func runCmd(command string) error {
+func runCmd(command string, workingDir string) error {
 	cmdArgs := cmdstr.Split(command, false)
 
 	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+	cmd.Dir = workingDir
 
 	outPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -238,13 +254,15 @@ func runCmd(command string) error {
 
 // runPipedCmd connects and executes the commands
 // of the provided piped command string
-func runPipedCmd(piped []string) error {
+func runPipedCmd(piped []string, workingDir string) error {
 	var cmds []*exec.Cmd
 
 	for _, command := range piped {
 		cmdArgs := cmdstr.Split(command, false)
 
 		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		cmd.Dir = workingDir
+
 		cmds = append(cmds, cmd)
 	}
 

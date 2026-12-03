@@ -62,7 +62,7 @@ func AddSnippet(id string, cmdText string, description string) error {
 }
 
 // Update stores the updated snippet in the database.
-func UpdateSnippet(id string, updated Snippet) error {
+func UpdateSnippet(id string, updated map[string]any) error {
 	result := db.Model(&Snippet{ID: id}).Updates(updated)
 	return result.Error
 }

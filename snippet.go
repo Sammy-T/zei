@@ -10,6 +10,7 @@ type Snippet struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	Command     string `gorm:"not null"`
+	WorkingDir  string
 	Description string
 }
 
