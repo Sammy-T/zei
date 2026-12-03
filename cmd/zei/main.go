@@ -129,10 +129,10 @@ func execSnippet(_ context.Context, c *cli.Command) error {
 	piped := pipeRe.Split(command, -1)
 
 	if len(piped) > 1 {
-		return runPipedCmd(piped)
+		return runPipedCmd(piped, snippet.UseCmdPath)
 	}
 
-	return runCmd(command)
+	return runCmd(command, snippet.UseCmdPath)
 }
 
 func listSnippets(_ context.Context, _ *cli.Command) error {
@@ -194,22 +194,34 @@ func updateSnippet(_ context.Context, c *cli.Command) error {
 		return err
 	}
 
-	var updated zei.Snippet
+	updated := make(map[string]any)
 	scanner := bufio.NewScanner(os.Stdin)
 
 	fmt.Printf("Update '%v' snippet.\nLeave the field blank to keep its current value.\n\n", snippet.ID)
 
 	fmt.Printf("id: %v\nNew id: ", snippet.ID)
 	scanner.Scan()
-	updated.ID = scanner.Text()
+	if newId := scanner.Text(); newId != "" {
+		updated["id"] = newId
+	}
 
 	fmt.Printf("command: %v\nNew command: ", snippet.Command)
 	scanner.Scan()
-	updated.Command = scanner.Text()
+	if newCommand := scanner.Text(); newCommand != "" {
+		updated["command"] = newCommand
+	}
+
+	fmt.Printf("launch from command path: %v\nNew launch from command path [y/n]: ", snippet.UseCmdPath)
+	scanner.Scan()
+	if newUsePath := scanner.Text(); newUsePath != "" {
+		updated["use_cmd_path"] = confirmDefYesRe.MatchString(newUsePath)
+	}
 
 	fmt.Printf("description: %v\nNew description: ", snippet.Description)
 	scanner.Scan()
-	updated.Description = scanner.Text()
+	if newDesc := scanner.Text(); newDesc != "" {
+		updated["description"] = newDesc
+	}
 
 	return zei.UpdateSnippet(id, updated)
 }
@@ -225,13 +237,15 @@ func removeSnippet(_ context.Context, c *cli.Command) error {
 }
 
 // runCommand executes the provided command string
-func runCmd(command string) error {
+func runCmd(command string, useCmdPath bool) error {
 	cmdArgs := cmdstr.Split(command, false)
 
-	dir, _ := path.Split(cmdArgs[0])
-
 	cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
-	cmd.Dir = dir
+
+	if useCmdPath {
+		dir, _ := path.Split(cmdArgs[0])
+		cmd.Dir = dir
+	}
 
 	outPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -245,16 +259,18 @@ func runCmd(command string) error {
 
 // runPipedCmd connects and executes the commands
 // of the provided piped command string
-func runPipedCmd(piped []string) error {
+func runPipedCmd(piped []string, useCmdPath bool) error {
 	var cmds []*exec.Cmd
 
 	for _, command := range piped {
 		cmdArgs := cmdstr.Split(command, false)
 
-		dir, _ := path.Split(cmdArgs[0])
-
 		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
-		cmd.Dir = dir
+
+		if useCmdPath {
+			dir, _ := path.Split(cmdArgs[0])
+			cmd.Dir = dir
+		}
 
 		cmds = append(cmds, cmd)
 	}
