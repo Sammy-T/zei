@@ -210,9 +210,13 @@ func updateSnippet(_ context.Context, c *cli.Command) error {
 		updated["command"] = newCommand
 	}
 
-	fmt.Printf("working directory: %v\nNew working directory: ", snippet.WorkingDir)
+	fmt.Printf("working directory: %v\nNew working directory [Enter d! to delete]: ", snippet.WorkingDir)
 	scanner.Scan()
 	if newWorkingDir := scanner.Text(); newWorkingDir != "" {
+		if newWorkingDir == "d!" {
+			newWorkingDir = ""
+		}
+
 		updated["working_dir"] = newWorkingDir
 	}
 
